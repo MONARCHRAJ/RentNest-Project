@@ -160,7 +160,12 @@ async function deleteUploadedImage(imageUrl) {
 }
 
 // SECURITY
-app.use(helmet());
+// Allow the React frontend (port 5173) to display uploaded images (port 5000).
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" }
+  })
+);
 
 app.use(express.json({ limit: "1mb" }));
 
