@@ -224,8 +224,21 @@ function App() {
 
         const data = await response.json();
 
+        if (response.status === 401 || response.status === 403) {
+          // Clear only a token that the backend has explicitly rejected.
+          localStorage.removeItem("rentnest_token");
+          localStorage.removeItem("rentnest_currentUser");
+          localStorage.removeItem("rentnest_favorites");
+
+          if (!cancelled) {
+            setCurrentUser(null);
+            setFavorites([]);
+          }
+          return;
+        }
+
         if (!response.ok || !data.user) {
-          throw new Error(data.message || "Your session has expired.");
+          throw new Error(data.message || "Could not verify the saved session.");
         }
 
         if (!cancelled) {
@@ -233,15 +246,9 @@ function App() {
           save("rentnest_currentUser", data.user);
         }
       } catch (sessionError) {
-        console.warn("Saved session could not be restored:", sessionError.message);
-
-        if (!cancelled) {
-          setCurrentUser(null);
-          setFavorites([]);
-          localStorage.removeItem("rentnest_token");
-          localStorage.removeItem("rentnest_currentUser");
-          localStorage.removeItem("rentnest_favorites");
-        }
+        // Keep the saved session during a temporary server/network outage.
+        // The backend still verifies the JWT for every protected operation.
+        console.warn("Could not verify saved session right now:", sessionError.message);
       }
     }
 
