@@ -60,6 +60,15 @@ function readStorage(key, fallback) {
   }
 }
 
+function readSessionStorage(key, fallback) {
+  try {
+    const value = sessionStorage.getItem(key);
+    return value ? JSON.parse(value) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 const FALLBACK_PROPERTY_IMAGE = "/property-placeholder.svg";
 
 function formatProperty(property) {
@@ -151,7 +160,7 @@ function App() {
   );
 
   const [currentUser, setCurrentUser] = useState(() =>
-    readStorage("rentnest_currentUser", null)
+    readSessionStorage("rentnest_currentUser", null)
   );
 
   const [favorites, setFavorites] = useState(() =>
@@ -201,16 +210,16 @@ function App() {
     localStorage.setItem(key, JSON.stringify(value));
   }
 
-  // RESTORE THE LAST VALID LOGIN WHEN THE APP OPENS.
-  // The user stays signed in across browser/server restarts until logout or token expiry.
+  // Keep login during this browser tab session. Refreshes preserve sessionStorage,
+  // while closing the tab/window session clears it.
   useEffect(() => {
     let cancelled = false;
 
     async function restoreSession() {
-      const token = localStorage.getItem("rentnest_token");
+      const token = sessionStorage.getItem("rentnest_token");
 
       if (!token) {
-        localStorage.removeItem("rentnest_currentUser");
+        sessionStorage.removeItem("rentnest_currentUser");
         if (!cancelled) setCurrentUser(null);
         return;
       }
@@ -226,8 +235,8 @@ function App() {
 
         if (response.status === 401 || response.status === 403) {
           // Clear only a token that the backend has explicitly rejected.
-          localStorage.removeItem("rentnest_token");
-          localStorage.removeItem("rentnest_currentUser");
+          sessionStorage.removeItem("rentnest_token");
+          sessionStorage.removeItem("rentnest_currentUser");
           localStorage.removeItem("rentnest_favorites");
 
           if (!cancelled) {
@@ -243,10 +252,10 @@ function App() {
 
         if (!cancelled) {
           setCurrentUser(data.user);
-          save("rentnest_currentUser", data.user);
+          sessionStorage.setItem("rentnest_currentUser", JSON.stringify(data.user));
         }
       } catch (sessionError) {
-        // Keep the saved session during a temporary server/network outage.
+        // Keep the current tab session during a temporary server/network outage.
         // The backend still verifies the JWT for every protected operation.
         console.warn("Could not verify saved session right now:", sessionError.message);
       }
@@ -293,7 +302,7 @@ function App() {
       }
 
       try {
-        const token = localStorage.getItem("rentnest_token");
+        const token = sessionStorage.getItem("rentnest_token");
 
         const response = await fetch(
           `${BASE_URL}/api/favorites`,
@@ -346,7 +355,7 @@ function App() {
       return;
     }
 
-    const token = localStorage.getItem("rentnest_token");
+    const token = sessionStorage.getItem("rentnest_token");
 
     if (!token) {
       setRentalRequests([]);
@@ -395,7 +404,7 @@ function App() {
       return;
     }
 
-    const token = localStorage.getItem("rentnest_token");
+    const token = sessionStorage.getItem("rentnest_token");
 
     if (!token) {
       alert("Please log in first.");
@@ -437,7 +446,7 @@ function App() {
 
   // OWNER: ACCEPT OR REJECT REQUEST
   async function updateRentalRequest(requestId, status) {
-    const token = localStorage.getItem("rentnest_token");
+    const token = sessionStorage.getItem("rentnest_token");
 
     if (!token) {
       alert("Please log in first.");
@@ -495,7 +504,7 @@ function App() {
 
   // LOAD ADMIN DASHBOARD
   async function loadAdminDashboard() {
-    const token = localStorage.getItem("rentnest_token");
+    const token = sessionStorage.getItem("rentnest_token");
 
     if (!token || currentUser?.role !== "admin") {
       return;
@@ -550,7 +559,7 @@ function App() {
     }
 
     try {
-      const token = localStorage.getItem("rentnest_token");
+      const token = sessionStorage.getItem("rentnest_token");
 
       const response = await fetch(
         `${BASE_URL}/api/admin/properties/${propertyId}`,
@@ -595,7 +604,7 @@ function App() {
     }
 
     try {
-      const token = localStorage.getItem("rentnest_token");
+      const token = sessionStorage.getItem("rentnest_token");
 
       const response = await fetch(
         `${BASE_URL}/api/admin/users/${userId}/role`,
@@ -715,10 +724,10 @@ function App() {
         );
       }
 
-      localStorage.setItem("rentnest_token", data.token);
+      sessionStorage.setItem("rentnest_token", data.token);
 
       setCurrentUser(data.user);
-      save("rentnest_currentUser", data.user);
+      sessionStorage.setItem("rentnest_currentUser", JSON.stringify(data.user));
 
       setShowAuth(false);
       setPage("dashboard");
@@ -747,8 +756,8 @@ function App() {
     setRentalRequests([]);
     setFavorites([]);
 
-    localStorage.removeItem("rentnest_currentUser");
-    localStorage.removeItem("rentnest_token");
+    sessionStorage.removeItem("rentnest_currentUser");
+    sessionStorage.removeItem("rentnest_token");
     localStorage.removeItem("rentnest_favorites");
 
     setPage("home");
@@ -769,7 +778,7 @@ function App() {
     }
 
     try {
-      const token = localStorage.getItem("rentnest_token");
+      const token = sessionStorage.getItem("rentnest_token");
       const isFavorite = favorites.includes(id);
 
       const response = await fetch(
@@ -814,7 +823,7 @@ function App() {
     }
 
     try {
-      const token = localStorage.getItem("rentnest_token");
+      const token = sessionStorage.getItem("rentnest_token");
       const newProperty = new FormData();
 
       newProperty.append("name", propertyForm.name.trim());
@@ -887,7 +896,7 @@ function App() {
     if (!confirmDelete) return;
 
     try {
-      const token = localStorage.getItem("rentnest_token");
+      const token = sessionStorage.getItem("rentnest_token");
 
       const response = await fetch(`${API_URL}/${id}`, {
         method: "DELETE",
@@ -994,7 +1003,7 @@ function App() {
     }
 
     try {
-      const token = localStorage.getItem("rentnest_token");
+      const token = sessionStorage.getItem("rentnest_token");
       const updatedData = new FormData();
 
       updatedData.append("name", propertyForm.name.trim());
