@@ -3,6 +3,7 @@ const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const { protect } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -172,6 +173,18 @@ router.post("/login", async (req, res) => {
       message: "Login failed. Please try again."
     });
   }
+});
+
+// Return the currently authenticated account when the frontend restores a saved session.
+router.get("/me", protect, (req, res) => {
+  res.json({
+    user: {
+      id: req.user.id,
+      name: req.user.name,
+      email: req.user.email,
+      role: req.user.role
+    }
+  });
 });
 
 module.exports = router;
