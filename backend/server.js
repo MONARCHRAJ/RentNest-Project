@@ -187,6 +187,7 @@ const allowedMimeTypes = [
 const allowedExtensions = [
   ".jpg",
   ".jpeg",
+  ".jfif",
   ".png",
   ".webp"
 ];
@@ -219,7 +220,7 @@ const fileFilter = (req, file, cb) => {
     return cb(null, true);
   }
 
-  cb(new Error("Only JPG, JPEG, PNG and WEBP images are allowed."));
+  cb(new Error("Only JPG, JPEG, JFIF, PNG and WEBP images are allowed."));
 };
 
 const upload = multer({
