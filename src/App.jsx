@@ -949,7 +949,7 @@ function App() {
           method: "PATCH",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${localStorage.getItem(
+            Authorization: `Bearer ${sessionStorage.getItem(
               "rentnest_token"
             )}`
           },
