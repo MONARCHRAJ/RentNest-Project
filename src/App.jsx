@@ -70,7 +70,7 @@ function formatProperty(property) {
     image = `${BASE_URL}${image}`;
   } else if (image.startsWith("uploads/")) {
     image = `${BASE_URL}/${image}`;
-  } else if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\\d+)?\/uploads\//i.test(image)) {
+  } else if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/uploads\//i.test(image)) {
     try {
       const parsedImage = new URL(image);
       image = `${BASE_URL}${parsedImage.pathname}${parsedImage.search}`;
