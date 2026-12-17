@@ -60,12 +60,23 @@ function readStorage(key, fallback) {
   }
 }
 
+const FALLBACK_PROPERTY_IMAGE = "/property-placeholder.svg";
+
 function formatProperty(property) {
   let image = property.image || "";
 
-  // Support images stored using relative backend paths
+  // Support relative upload paths and older localhost URLs.
   if (image.startsWith("/uploads/")) {
     image = `${BASE_URL}${image}`;
+  } else if (image.startsWith("uploads/")) {
+    image = `${BASE_URL}/${image}`;
+  } else if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\\d+)?\/uploads\//i.test(image)) {
+    try {
+      const parsedImage = new URL(image);
+      image = `${BASE_URL}${parsedImage.pathname}${parsedImage.search}`;
+    } catch {
+      image = FALLBACK_PROPERTY_IMAGE;
+    }
   }
 
   return {
@@ -189,6 +200,57 @@ function App() {
   function save(key, value) {
     localStorage.setItem(key, JSON.stringify(value));
   }
+
+  // RESTORE THE LAST VALID LOGIN WHEN THE APP OPENS.
+  // The user stays signed in across browser/server restarts until logout or token expiry.
+  useEffect(() => {
+    let cancelled = false;
+
+    async function restoreSession() {
+      const token = localStorage.getItem("rentnest_token");
+
+      if (!token) {
+        localStorage.removeItem("rentnest_currentUser");
+        if (!cancelled) setCurrentUser(null);
+        return;
+      }
+
+      try {
+        const response = await fetch(`${BASE_URL}/api/auth/me`, {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.user) {
+          throw new Error(data.message || "Your session has expired.");
+        }
+
+        if (!cancelled) {
+          setCurrentUser(data.user);
+          save("rentnest_currentUser", data.user);
+        }
+      } catch (sessionError) {
+        console.warn("Saved session could not be restored:", sessionError.message);
+
+        if (!cancelled) {
+          setCurrentUser(null);
+          setFavorites([]);
+          localStorage.removeItem("rentnest_token");
+          localStorage.removeItem("rentnest_currentUser");
+          localStorage.removeItem("rentnest_favorites");
+        }
+      }
+    }
+
+    restoreSession();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // LOAD PROPERTIES
   useEffect(() => {
@@ -587,9 +649,11 @@ function App() {
       "image/png",
       "image/webp"
     ];
+    const extension = file.name.split(".").pop()?.toLowerCase();
+    const isJfif = extension === "jfif" && file.type === "image/jpeg";
 
-    if (!allowedTypes.includes(file.type)) {
-      alert("Only JPG, JPEG, PNG and WEBP images are allowed.");
+    if (!allowedTypes.includes(file.type) && !isJfif) {
+      alert("Only JPG, JPEG, JFIF, PNG and WEBP images are allowed.");
       e.target.value = "";
       return;
     }
@@ -994,8 +1058,14 @@ function App() {
           <article className="property-card" key={property.id}>
             <div className="property-image">
               <img
-                src={property.image}
+                src={property.image || FALLBACK_PROPERTY_IMAGE}
                 alt={property.name}
+                loading="lazy"
+                decoding="async"
+                onError={(event) => {
+                  event.currentTarget.onerror = null;
+                  event.currentTarget.src = FALLBACK_PROPERTY_IMAGE;
+                }}
               />
 
               <span className="property-tag">
@@ -1415,8 +1485,12 @@ function App() {
           <div className="property-details-layout">
             <div className="property-details-image">
               <img
-                src={selectedProperty.image}
+                src={selectedProperty.image || FALLBACK_PROPERTY_IMAGE}
                 alt={selectedProperty.name}
+                onError={(event) => {
+                  event.currentTarget.onerror = null;
+                  event.currentTarget.src = FALLBACK_PROPERTY_IMAGE;
+                }}
               />
             </div>
 
@@ -2034,8 +2108,12 @@ function App() {
                 <div className="image-preview">
                   <p>Image Preview</p>
                   <img
-                    src={imagePreview}
+                    src={imagePreview || FALLBACK_PROPERTY_IMAGE}
                     alt="Property preview"
+                    onError={(event) => {
+                      event.currentTarget.onerror = null;
+                      event.currentTarget.src = FALLBACK_PROPERTY_IMAGE;
+                    }}
                   />
                 </div>
               )}
@@ -2156,8 +2234,12 @@ function App() {
                 <div className="image-preview">
                   <p>Current / Selected Image</p>
                   <img
-                    src={imagePreview}
+                    src={imagePreview || FALLBACK_PROPERTY_IMAGE}
                     alt="Property preview"
+                    onError={(event) => {
+                      event.currentTarget.onerror = null;
+                      event.currentTarget.src = FALLBACK_PROPERTY_IMAGE;
+                    }}
                   />
                 </div>
               )}
